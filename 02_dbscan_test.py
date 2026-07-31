@@ -38,18 +38,17 @@ sentences = [
     "Went for a long bike ride along the river this morning."
 ]
 
-
 embeddings = model.encode(sentences)
 
-normalized_embeddings = normalize(embeddings,axis = 1)
+normalized_embeddings = normalize(embeddings, axis=1)
 
-dbscan = DBSCAN(eps = 0.4, min_samples = 3, metric = 'cosine')
+dbscan = DBSCAN(eps=0.4, min_samples=3, metric='cosine')
 labels = dbscan.fit_predict(normalized_embeddings)
 
 similarities = util.cos_sim(embeddings, embeddings)
 
 for i, (sentence, label) in enumerate(zip(sentences, labels)):
     print(f"[{i:2d}] label={label:2d}  {sentence[:60]}")
-    
-print(embeddings.shape)    
+
+print(embeddings.shape)
 print(similarities)
