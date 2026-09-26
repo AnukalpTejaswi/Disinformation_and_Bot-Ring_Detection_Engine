@@ -1,10 +1,8 @@
 import numpy as np
 import networkx as nx
 from sklearn.neighbors import NearestNeighbors
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import normalize
-
+from sentence_transformers import SentenceTransformer
 
 # ---------------------------------------------------------------------------
 # 1. Synthetic dataset — same group structure as Phase 6/7 (29 points total)
@@ -85,11 +83,9 @@ for name, sents in groups.items():
 #    what's left over for candidate-group recovery to scan.
 # ---------------------------------------------------------------------------
 
-tfidf = TfidfVectorizer(stop_words="english")
-tfidf_matrix = tfidf.fit_transform(all_sentences)
-svd = TruncatedSVD(n_components=20, random_state=42)
-reduced = svd.fit_transform(tfidf_matrix)
-embeddings = normalize(reduced)  # unit-length rows -> cosine sim = dot product
+model = SentenceTransformer("all-MiniLM-L6-v2")
+raw_embeddings = model.encode(all_sentences)
+embeddings = normalize(raw_embeddings)  # unit-length rows -> cosine sim = dot product
 
 noise_pool_indices = [i for i, g in index_to_group.items()
                        if g in ("lazy_bot", "normal", "quiet_small_group")]
@@ -188,6 +184,15 @@ def compute_avg_similarity(indices, emb):
 #    same size, averaged over several draws) by a ratio -- not a fixed
 #    absolute cutoff. Same "relative, not fixed threshold" discipline
 #    Phase 3/5 used for density.
+#
+#    FIX (this phase): the baseline is now drawn only from points OUTSIDE
+#    the candidate group. Previously it sampled from the whole pool,
+#    including the group's own members -- for a group of size g out of a
+#    pool of size n, the expected number of the group's own points leaking
+#    into its own "random" baseline was g*g/n (e.g. ~3.8 of 7 members for
+#    a 7-point group in a 13-point pool), which quietly pulled group_sim
+#    and baseline_sim toward each other and made real groups look weaker
+#    than they are.
 # ---------------------------------------------------------------------------
 
 def validate_candidate_groups(groups, emb, pool_size, min_ratio=1.5, baseline_samples=20,
@@ -210,9 +215,20 @@ def validate_candidate_groups(groups, emb, pool_size, min_ratio=1.5, baseline_sa
         grp = list(grp)
         group_sim = compute_avg_similarity(grp, emb)
 
+        # Exclude the group's own members from the baseline pool -- a
+        # "random" comparison that can include the actual group isn't random.
+        available = [i for i in range(pool_size) if i not in grp]
+
         baseline_sims = []
         for _ in range(baseline_samples):
-            random_idx = rng.choice(pool_size, size=len(grp), replace=False)
+            if len(available) >= len(grp):
+                random_idx = rng.choice(available, size=len(grp), replace=False)
+            else:
+                # Group is more than half the pool -- can't draw a same-size
+                # clean sample without replacement from what's left. Fall
+                # back to sampling with replacement rather than silently
+                # reusing group members again.
+                random_idx = rng.choice(available, size=len(grp), replace=True)
             baseline_sims.append(compute_avg_similarity(random_idx, emb))
         baseline_sim_raw = float(np.mean(baseline_sims))
 
