@@ -2,3 +2,7 @@
 "__pycache__/" 
 "*.pyc" 
 data/
+.env
+check.py 
+__pycache__/ 
+*.pyc 
