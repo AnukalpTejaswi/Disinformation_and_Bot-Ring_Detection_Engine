@@ -36,7 +36,7 @@ class DataSource(Base):
     __tablename__ = "data_sources"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    platform_name = Column(String, nullable=False)
+    platform_name = Column(String, unique=True, nullable=False)
     api_endpoint = Column(String, nullable=False)
     status = Column(Enum(SourceStatus), nullable=False, default=SourceStatus.active)
     last_polled = Column(DateTime(timezone=True))
