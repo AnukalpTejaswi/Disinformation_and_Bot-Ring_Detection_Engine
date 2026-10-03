@@ -105,3 +105,12 @@ class PerformanceMetric(Base):
     execution_time_ms = Column(Numeric, nullable=False)
     total_vectors_searched = Column(Integer, nullable=False)
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
+
+## ---------- PostGroundTruth ----------
+class PostGroundTruth(Base):
+    __tablename__ = "post_ground_truth"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    post_id = Column(BigInteger, ForeignKey("raw_posts.id"), unique=True, nullable=False)
+    group_name = Column(String, nullable=False)   # 'background', 'ring', 'decoy_coincidental', 'decoy_busy_organic', 'decoy_heavy_poster'
+    welfake_label = Column(Integer, nullable=True)  # 0 = real, 1 = fake; NULL for generated posts
